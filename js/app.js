@@ -165,6 +165,23 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && m.open) { m.open = false; $('summary', m).focus(); } });
   });
 
+  /* ---------- обложка: шов диптиха "Для неё / Для него" ---------- */
+  var hero = $('#podbor .hero');
+  if (hero) {
+    /* шапка лежит на фото: отступ обложки = фактическая высота шапки (крупный шрифт, перенос строк) */
+    var top = $('.top.over');
+    var fitTop = function () { if (top) hero.style.setProperty('--top', Math.ceil(top.getBoundingClientRect().height) + 'px'); };
+    fitTop();
+    if (top && window.ResizeObserver) new ResizeObserver(fitTop).observe(top); else window.addEventListener('resize', fitTop);
+    var sides = $$('.h-switch [data-side]', hero);
+    sides.forEach(function (b) {
+      b.addEventListener('click', function () {
+        hero.setAttribute('data-side', b.dataset.side);
+        sides.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    });
+  }
+
   /* ---------- Для неё / Для него / Маме ---------- */
   var who = $('#dlya-kogo');
   if (who) {
@@ -177,7 +194,26 @@
         p.hidden = !on;
         if (on && !reduce) { p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }
       });
+      railState();
     }
+    /* лента: стрелки листают видимую панель на ширину почти экрана */
+    var goBtns = $$('[data-rail-go]', who);
+    function curRail() { var p = $$('[data-pan]', who).filter(function (x) { return !x.hidden; })[0]; return p && $('[data-rail]', p); }
+    function railState() {
+      var r = curRail(); if (!r) return;
+      var max = r.scrollWidth - r.clientWidth - 2;
+      goBtns.forEach(function (b) { b.disabled = b.dataset.railGo < 0 ? r.scrollLeft <= 2 : r.scrollLeft >= max; });
+    }
+    goBtns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var r = curRail(); if (!r) return;
+        var li = r.firstElementChild, step = li ? li.getBoundingClientRect().width + parseFloat(getComputedStyle(r).columnGap || 20) : r.clientWidth;
+        var n = Math.max(1, Math.floor(r.clientWidth / step));
+        r.scrollBy({ left: b.dataset.railGo * step * n, behavior: reduce ? 'auto' : 'smooth' });
+      });
+    });
+    $$('[data-rail]', who).forEach(function (r) { r.addEventListener('scroll', function () { railState(); }, { passive: true }); });
+    window.addEventListener('resize', railState);
     tabs.forEach(function (t) { t.addEventListener('click', function (e) { e.preventDefault(); setTab(t.dataset.for); }); });
     who.addEventListener('keydown', function (e) {
       var i = tabs.indexOf(e.target); if (i < 0) return;
